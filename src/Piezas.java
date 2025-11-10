@@ -29,6 +29,44 @@ public abstract class Piezas {
         this.escudo = escudo;
         this.viva = true;
     }
+
+    public int getPosX() {
+        return posX;
+    }
+
+    public int getPosY() {
+        return posY;
+    }
+
+    public int getAtaque() {
+        return ataque;
+    }
+
+    public int getVida() {
+        return vida;
+    }
+
+    public int getEscudo() {
+        return escudo;
+    }
+
+    public void setVida(int vida) {
+        this.vida = vida;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public void setEscudo(int escudo) {
+        this.escudo = escudo;
+    }
+
+    public char getColor() {
+        return color;
+    }
+    
+    
     
     // Metodo para moverse 1 casilla
     public boolean movimientoBasico(int nuevaX, int nuevaY) {
@@ -45,12 +83,12 @@ public abstract class Piezas {
     // Metodo para atacar a otra pieza
     public void atacar(Piezas enemigo) {
         if (enemigo != null && enemigo.viva) {
-            enemigo.recibirDaño(this.ataque);
+            enemigo.recibirDanio(this.ataque);
         }
     }
 
     // Metodo para recibir daño
-    public void recibirDaño(int danio) {
+    public void recibirDanio(int danio) {
         if (escudo > 0) {
             escudo = escudo - danio;
             if (escudo < 0) {

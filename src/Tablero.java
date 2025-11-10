@@ -579,39 +579,114 @@ public class Tablero extends JFrame {
         }
     }
 
-    private boolean puedeAtacar(Piezas atacante, int x, int y) {
-        if (atacante == null || !atacante.estaViva()) return false;
-        if (x < 0 || x >= 6 || y < 0 || y >= 6) return false;
+  private boolean puedeAtacar(Piezas atacante, int x, int y) {
+    if (atacante == null || !atacante.estaViva()) return false;
+    if (x < 0 || x >= 6 || y < 0 || y >= 6) return false;
 
-        Piezas objetivo = tablero[y][x];
-        if (objetivo == null || !objetivo.estaViva() || atacante.esAliada(objetivo)) return false;
+    Piezas objetivo = tablero[y][x];
+    if (objetivo == null || !objetivo.estaViva() || atacante.esAliada(objetivo)) return false;
 
-        int dx = Math.abs(x - atacante.posX);
-        int dy = Math.abs(y - atacante.posY);
+    int dx = Math.abs(x - atacante.getPosX());
+    int dy = Math.abs(y - atacante.getPosY());
 
-        if ((dx <= 1 && dy <= 1) && !(dx == 0 && dy == 0)) return true;
-
-        if (atacante instanceof Muerte) {
-            Muerte m = (Muerte) atacante;
-            return m.puedeLanzarLanza(x, y, tablero);
-        }
-        return false;
+    // Ataque normal: adyacente
+    if (dx <= 1 && dy <= 1 && !(dx == 0 && dy == 0)) {
+        return true;
     }
+
+    // Lanza de la Muerte: caso especial
+    if (atacante instanceof Muerte) {
+        Muerte m = (Muerte) atacante;
+        return m.puedeLanzarLanza(x, y, tablero);
+    }
+
+    return false;
+}
 
     private void aplicarAtaque(Piezas atacante, int x, int y) {
-        if (atacante == null || !atacante.estaViva()) return;
+    if (atacante == null || !atacante.estaViva()) return;
+    if (x < 0 || x >= 6 || y < 0 || y >= 6) return;
 
-        Piezas objetivo = tablero[y][x];
+    Piezas objetivo = tablero[y][x];
+    if (objetivo == null || !objetivo.estaViva() || atacante.esAliada(objetivo)) return;
 
-        if (atacante instanceof Muerte) {
-            Muerte m = (Muerte) atacante;
-            if (m.puedeLanzarLanza(x, y, tablero)) {
-                m.aplicarLanza(x, y, tablero);
-                if (objetivo != null && !objetivo.estaViva()) agregarCapturada(objetivo);
-                return;
-            }
+    int dx = Math.abs(x - atacante.getPosX());
+    int dy = Math.abs(y - atacante.getPosY());
+
+    
+    if (atacante instanceof Muerte) {
+        Muerte m = (Muerte) atacante;
+        if (m.puedeLanzarLanza(x, y, tablero)) {
+           
+            aplicarDanio(atacante, objetivo, x, y, 2, true);
+            return;
         }
     }
+
+    // 2️⃣ Ataque normal cuerpo a cuerpo (todos)
+    if (dx <= 1 && dy <= 1 && !(dx == 0 && dy == 0)) {
+        aplicarDanio(atacante, objetivo, x, y, atacante.getAtaque(), false);
+    }
+}
+    
+    private void aplicarDanio(Piezas atacante, Piezas defensor,
+                          int xDef, int yDef, int danio, boolean ignoraEscudo) {
+    if (defensor == null || danio <= 0) return;
+
+    int escudo = defensor.getEscudo();
+    int vida   = defensor.getVida();
+
+    if (ignoraEscudo) {
+        
+        vida -= danio;
+    } else {
+        
+        if (escudo > 0) {
+            if (danio <= escudo) {
+                escudo -= danio;
+                danio = 0;
+            } else {
+                danio -= escudo;
+                escudo = 0;
+            }
+            defensor.setEscudo(escudo);
+        }
+
+        
+        if (danio > 0) {
+            vida -= danio;
+        }
+    }
+
+    defensor.setVida(vida);
+
+    if (vida > 0) {
+        // Sobrevivió al ataque
+        JOptionPane.showMessageDialog(
+                this,
+                "Se atacó a " + defensor.getNombre()
+                        + "\nEscudo restante: " + defensor.getEscudo()
+                        + "\nVida restante: " + defensor.getVida(),
+                "Ataque realizado",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    } else {
+        
+        JOptionPane.showMessageDialog(
+                this,
+                "Se destruyó la pieza " + defensor.getNombre(),
+                "Pieza eliminada",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+
+        // Añadirla al panel de capturadas con imagen
+        agregarCapturada(defensor);
+
+        // Quitarla del tablero
+        tablero[yDef][xDef] = null;
+        repaint();
+    }
+}
 
     private void resaltarMovsYAtaques(Piezas p) {
         actualizarBotones();
@@ -634,20 +709,53 @@ public class Tablero extends JFrame {
     }
 
     private void agregarCapturada(Piezas p) {
-        JLabel lbl = new JLabel();
-        String abrev;
-        if (p instanceof Vampiro) abrev = "V";
-        else if (p instanceof HombreLobo) abrev = "HL";
-        else if (p instanceof Muerte) abrev = "M";
-        else if (p instanceof Zombie) abrev = "Z";
-        else abrev = "?";
-        lbl.setText(abrev + "(" + p.color + ")");
-        lbl.setToolTipText(p.etiquetaSimple());
-        if (p.color == 'N') { lbl.setForeground(Color.WHITE); panelNegrasComidas.add(lbl); }
-        else { lbl.setForeground(Color.LIGHT_GRAY); panelBlancasComidas.add(lbl); }
-        panelNegrasComidas.revalidate();
-        panelBlancasComidas.revalidate();
+    if (p == null) return;
+
+    JLabel lbl = crearLabelPiezaCapturada(p);
+
+    // p.getColor() o p.color según cómo lo tengas definido
+    if (p.getColor() == 'N') {
+        // Pieza negra comida → va en panel de Negras comidas
+        panelNegrasComidas.add(lbl);
+    } else {
+        // Pieza blanca comida → va en panel de Blancas comidas
+        panelBlancasComidas.add(lbl);
     }
+
+    panelNegrasComidas.revalidate();
+    panelBlancasComidas.revalidate();
+    panelNegrasComidas.repaint();
+    panelBlancasComidas.repaint();
+}
+    
+    private JLabel crearLabelPiezaCapturada(Piezas p) {
+    Image base = null;
+
+    if (p instanceof Vampiro) {
+        base = imgVampiro;
+    } else if (p instanceof HombreLobo) {
+        base = imgHombreLobo;
+    } else if (p instanceof Muerte) {
+        base = imgMuerte;
+    } else if (p instanceof Zombie) {
+        base = imgZombie;
+    }
+
+    JLabel lbl;
+
+    if (base != null) {
+        
+        int size = 40;
+        Image mini = base.getScaledInstance(size, size, Image.SCALE_SMOOTH);
+        lbl = new JLabel(new ImageIcon(mini));
+    } else {
+        
+        lbl = new JLabel("?");
+    }
+
+    lbl.setToolTipText(p.etiquetaSimple());
+    return lbl;
+}
 
     private void actualizarCapturasPorTablero() {
         for (int y = 0; y < 6; y++) for (int x = 0; x < 6; x++) {
@@ -656,31 +764,50 @@ public class Tablero extends JFrame {
         }
     }
 
-    private void usarHabilidadEspecial() {
-        if (partidaTerminada) return;
-        if (piezaSeleccionada == null) { JOptionPane.showMessageDialog(this, "Selecciona una pieza primero."); return; }
-        if (tipoPermitido == null) { JOptionPane.showMessageDialog(this, "Gira la ruleta primero."); return; }
-        if (!tipoCoincide(piezaSeleccionada, tipoPermitido)) { JOptionPane.showMessageDialog(this, "La ruleta eligió: " + tipoPermitido); return; }
+  private void usarHabilidadEspecial() {
+    if (partidaTerminada) return;
+    if (piezaSeleccionada == null) {
+        JOptionPane.showMessageDialog(this, "Selecciona una pieza primero.");
+        return;
+    }
+    if (tipoPermitido == null) {
+        JOptionPane.showMessageDialog(this, "Gira la ruleta primero.");
+        return;
+    }
+    if (!tipoCoincide(piezaSeleccionada, tipoPermitido)) {
+        JOptionPane.showMessageDialog(this, "La ruleta eligió: " + tipoPermitido);
+        return;
+    }
 
-        if (piezaSeleccionada instanceof Muerte) {
-            Muerte m = (Muerte) piezaSeleccionada;
-            String[] opciones = {"Lanza", "Conjurar Zombie", "Zombie Attack", "Cancelar"};
-            int op = JOptionPane.showOptionDialog(this, "Elige habilidad de la Muerte", "Especial Muerte",
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opciones, opciones[0]);
+    
+    if (piezaSeleccionada instanceof Muerte) {
+        Muerte m = (Muerte) piezaSeleccionada;
+        String[] opciones = {"Lanza", "Conjurar Zombie", "Zombie Attack", "Cancelar"};
+        int op = JOptionPane.showOptionDialog(
+                this,
+                "Elige habilidad de la Muerte",
+                "Especial Muerte",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.PLAIN_MESSAGE,
+                null,
+                opciones,
+                opciones[0]
+        );
 
-            if (op == 0) {
-                JOptionPane.showMessageDialog(this, "Haz clic en un enemigo válido a 2 casillas para usar la lanza.");
-            } else if (op == 1) {
-                if (!hayCasillasParaInvocar(m)) {
-                    JOptionPane.showMessageDialog(this, "No hay espacios libres junto a la Muerte para invocar.");
-                } else {
-                    modoInvocarZombie = true;
-                    muerteInvocadora = m;
-                    resaltarCasillasInvocacion();
-                }
-            } else if (op == 2) {
-                boolean aplicado = false;
-                for (int y = 0; y < 6 && !aplicado; y++) for (int x = 0; x < 6 && !aplicado; x++) {
+        if (op == 0) { // Lanza
+            JOptionPane.showMessageDialog(this, "Haz clic en un enemigo válido a 2 casillas para usar la lanza.");
+           
+            if (!hayCasillasParaInvocar(m)) {
+                JOptionPane.showMessageDialog(this, "No hay espacios libres junto a la Muerte para invocar.");
+            } else {
+                modoInvocarZombie = true;
+                muerteInvocadora = m;
+                resaltarCasillasInvocacion();
+            }
+        } else if (op == 2) { // Zombie Attack
+            boolean aplicado = false;
+            for (int y = 0; y < 6 && !aplicado; y++) {
+                for (int x = 0; x < 6 && !aplicado; x++) {
                     if (m.puedeZombieAttack(x, y, tablero)) {
                         Piezas antes = tablero[y][x];
                         m.aplicarZombieAttack(x, y, tablero);
@@ -688,24 +815,105 @@ public class Tablero extends JFrame {
                         aplicado = true;
                     }
                 }
-                if (aplicado) finDeAccion();
-                else JOptionPane.showMessageDialog(this, "No hay enemigos junto a zombies aliados.");
-            } else {
-                modoInvocarZombie = false;
-                muerteInvocadora = null;
-                actualizarBotones();
             }
+            if (aplicado) {
+                finDeAccion();
+            } else {
+                JOptionPane.showMessageDialog(this, "No hay enemigos junto a zombies aliados.");
+            }
+        } else {
+            modoInvocarZombie = false;
+            muerteInvocadora = null;
+            actualizarBotones();
+        }
+        return;
+    }
+
+    
+   if (piezaSeleccionada instanceof HombreLobo) {
+    HombreLobo hl = (HombreLobo) piezaSeleccionada;
+    boolean usado = hl.ejecutarEspecial(tablero); // activa especialActivo
+
+    if (usado) {
+        JOptionPane.showMessageDialog(
+                this,
+                "Especial del Hombre Lobo activado.\n" +
+                "Ahora haz clic en una casilla vacía hasta 2 casillas para moverte.",
+                "Especial Hombre Lobo",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+
+       
+        resaltarMovsYAtaques(hl);
+
+        
+    } else {
+        JOptionPane.showMessageDialog(this, "No se pudo usar el especial del Hombre Lobo.");
+    }
+    return;
+}
+
+    
+    if (piezaSeleccionada instanceof Vampiro) {
+        Vampiro v = (Vampiro) piezaSeleccionada;
+        int px = v.getPosX();
+        int py = v.getPosY();
+
+        
+        Piezas objetivo = null;
+        int ox = -1, oy = -1;
+
+        for (int dy = -1; dy <= 1 && objetivo == null; dy++) {
+            for (int dx = -1; dx <= 1 && objetivo == null; dx++) {
+                if (dx == 0 && dy == 0) continue;
+                int nx = px + dx;
+                int ny = py + dy;
+                if (nx < 0 || nx >= 6 || ny < 0 || ny >= 6) continue;
+
+                Piezas candidato = tablero[ny][nx];
+                if (candidato != null && candidato.estaViva() && !v.esAliada(candidato)) {
+                    objetivo = candidato;
+                    ox = nx;
+                    oy = ny;
+                }
+            }
+        }
+
+        if (objetivo == null) {
+            JOptionPane.showMessageDialog(this, "No hay enemigos adyacentes para chupar sangre.");
             return;
         }
 
-        boolean usado = piezaSeleccionada.ejecutarEspecial(tablero);
-        if (usado) {
-            actualizarCapturasPorTablero();
-            finDeAccion();
-        } else {
-            JOptionPane.showMessageDialog(this, "No se pudo usar el especial.");
-        }
+        
+        aplicarDanio(v, objetivo, ox, oy, 1, false);
+
+       
+        v.setVida(v.getVida() + 1);
+
+        JOptionPane.showMessageDialog(
+                this,
+                "El Vampiro ha chupado sangre.\n" +
+                "Gana 1 punto de vida.",
+                "Chupar sangre",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+
+        actualizarCapturasPorTablero();
+        finDeAccion();
+        return;
     }
+
+   
+    boolean usado = piezaSeleccionada.ejecutarEspecial(tablero);
+    if (usado) {
+        actualizarCapturasPorTablero();
+        finDeAccion();
+    } else {
+        JOptionPane.showMessageDialog(this, "No se pudo usar el especial.");
+    }
+}
+  
+  
 
     private void manejarCierreVentana() {
         if (partidaTerminada) { dispose(); return; }

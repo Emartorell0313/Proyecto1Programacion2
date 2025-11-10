@@ -11,7 +11,7 @@
 public class Vampiro extends Piezas {
 
     public Vampiro(int posX, int posY, char color){
-        // nombre, x, y, color, ataque, vida, escudo (revisa que coincida con tu diseño)
+       
         super("Vampiro", posX, posY, color, 3, 4, 5);
     }
 
@@ -31,12 +31,7 @@ public class Vampiro extends Piezas {
         return tablero[nuevaY][nuevaX] == null;
     }
 
-    /**
-     * Ataque especial del vampiro:
-     * - Solo a enemigo adyacente (8 direcciones).
-     * - Quita 1 punto al objetivo.
-     * - Vampiro recupera 1 punto de vida.
-     */
+    
     public boolean chuparSangre(Piezas objetivo) {
         if (objetivo == null || this.esAliada(objetivo) || !objetivo.estaViva()) {
             return false;
@@ -47,7 +42,7 @@ public class Vampiro extends Piezas {
 
         // debe estar en casilla adyacente
         if ((dx <= 1 && dy <= 1) && !(dx == 0 && dy == 0)) {
-            objetivo.recibirDaño(1);  // le quita 1
+            objetivo.recibirDanio(1);  // le quita 1
             this.vida = this.vida + 1; // recupera 1
             return true;
         }
@@ -55,7 +50,7 @@ public class Vampiro extends Piezas {
         return false;
     }
 
-    // Implementación del especial para cuando se llame genéricamente ejecutarEspecial()
+   
     @Override
     public boolean ejecutarEspecial(Piezas[][] tablero) {
         // busca algún enemigo adyacente y aplica chuparSangre al primero válido

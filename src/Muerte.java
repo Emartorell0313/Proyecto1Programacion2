@@ -105,7 +105,7 @@ public class Muerte extends Piezas {
     public void aplicarZombieAttack(int ex, int ey, Piezas[][] tablero) {
         Piezas enemigo = tablero[ey][ex];
         if (enemigo == null) return;
-        enemigo.recibirDaño(1);
+        enemigo.recibirDanio(1);
         if (!enemigo.estaViva()) {
             tablero[ey][ex] = null;
         }
